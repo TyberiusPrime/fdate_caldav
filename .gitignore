@@ -1,2 +1,8 @@
 fdate.toml
 
+
+
+# Added by cargo
+
+target
+target_claude/
