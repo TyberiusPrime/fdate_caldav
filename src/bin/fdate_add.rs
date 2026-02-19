@@ -17,7 +17,7 @@ fn run() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 2 {
         eprintln!("Usage: fdate-add [--calendar <name>] <date> [<time>] <summary>");
-        eprintln!("  date:    YYYY-MM-DD, today, tomorrow");
+        eprintln!("  date:    YYYY-MM-DD, today, tomorrow, mon, nfri, 2w, eom, 1st, ...");
         eprintln!("  time:    HH:MM or HH:MM-HH:MM");
         eprintln!("  summary: event title (remaining args joined with space)");
         std::process::exit(1);
@@ -68,7 +68,13 @@ fn run() -> Result<()> {
     );
     client.put(&event_url, &ics, None)?;
 
-    println!("Created event '{}' in {} ({})", spec.summary, target_cal.displayname, event_url);
+    let date_str = if let Some(start) = spec.start_time {
+        let end = spec.end_time.unwrap_or_else(|| start + chrono::Duration::hours(1));
+        format!("{} {}-{}", spec.date, start.format("%H:%M"), end.format("%H:%M"))
+    } else {
+        format!("{} (all day)", spec.date)
+    };
+    println!("Created '{}' on {} in {}", spec.summary, date_str, target_cal.displayname);
     Ok(())
 }
 
@@ -168,16 +174,7 @@ fn build_vevent(uid: &str, spec: &EventSpec) -> Result<String> {
 }
 
 fn parse_date(s: &str) -> Result<NaiveDate> {
-    if let Ok(d) = NaiveDate::parse_from_str(s, "%Y-%m-%d") {
-        return Ok(d);
-    }
-    let today = chrono::Local::now().date_naive();
-    match s.to_lowercase().as_str() {
-        "today" => Ok(today),
-        "tomorrow" => Ok(today.succ_opt().unwrap_or(today)),
-        "yesterday" => Ok(today.pred_opt().unwrap_or(today)),
-        _ => bail!("Cannot parse date '{s}'"),
-    }
+    temporis::parse_date(s).with_context(|| format!("Cannot parse date '{s}'"))
 }
 
 fn parse_time(s: &str) -> Option<NaiveTime> {
