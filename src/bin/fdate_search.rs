@@ -1,4 +1,4 @@
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result};
 use chrono::{NaiveDate, Timelike};
 use fdate_caldav::{
     cache::CalendarCache,
@@ -54,13 +54,16 @@ fn run() -> Result<()> {
 
     // Deduplicate by UID+start
     all_events.dedup_by_key(|e| (e.uid.clone(), e.start));
-    all_events.sort_by_key(|e| (e.all_day, e.start));
+    all_events.sort_by(|a, b| {
+        (a.all_day, a.start, &a.summary).cmp(&(b.all_day, b.start, &b.summary))
+    });
 
     if all_events.is_empty() {
         return Ok(());
     }
 
-    for event in &all_events {
+    for (i, event) in all_events.iter().enumerate() {
+        print!("{:>2}. ", i + 1);
         print_event(event, date);
     }
 
@@ -87,24 +90,12 @@ fn print_event(event: &fdate_caldav::events::Event, _date: NaiveDate) {
     if let Some(desc) = &event.description {
         if !desc.is_empty() {
             for line in desc.lines() {
-                println!("           {line}");
+                println!("               {line}");
             }
         }
     }
 }
 
 fn parse_date(s: &str) -> Result<NaiveDate> {
-    // Try YYYY-MM-DD
-    if let Ok(d) = NaiveDate::parse_from_str(s, "%Y-%m-%d") {
-        return Ok(d);
-    }
-    // Try today/tomorrow/yesterday
-    let today = chrono::Local::now().date_naive();
-    match s.to_lowercase().as_str() {
-        "today" => return Ok(today),
-        "tomorrow" => return Ok(today.succ_opt().unwrap_or(today)),
-        "yesterday" => return Ok(today.pred_opt().unwrap_or(today)),
-        _ => {}
-    }
-    bail!("Cannot parse date '{s}'. Use YYYY-MM-DD or today/tomorrow/yesterday")
+    temporis::parse_date(s).with_context(|| format!("Cannot parse date '{s}'"))
 }

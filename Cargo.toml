@@ -15,6 +15,10 @@ path = "src/bin/fdate_search.rs"
 name = "fdate-add"
 path = "src/bin/fdate_add.rs"
 
+[[bin]]
+name = "fdate-delete"
+path = "src/bin/fdate_delete.rs"
+
 [dependencies]
 anyhow = "1.0.101"
 calcard = "0.3.2"
